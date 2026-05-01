@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>🎬 追更清单</title>
+    <!-- PWA 核心配置 -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#667eea">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="追更清单">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        :root { --primary: #667eea; --primary-light: #7f9feb; --secondary: #764ba2; --secondary-light: #9b6bb5; --text: #2c3e50; --text-light: #5a6c7d; --card-bg: rgba(255, 255, 255, 0.94); }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%); min-height: 100vh; padding: 10px; color: var(--text); }
+        .container { max-width: 100%; background: var(--card-bg); border-radius: 20px; box-shadow: 0 20px 60px rgba(0,0,0,0.25), 0 0 0 1px rgba(255,255,255,0.5) inset; overflow: hidden; display: flex; flex-direction: column; height: calc(100vh - 20px); backdrop-filter: blur(15px); }
+        .header { background: linear-gradient(135deg, rgba(102,126,234,0.25), rgba(118,75,162,0.25)); padding: 12px 15px; border-bottom: 2px solid rgba(102,126,234,0.3); flex-shrink: 0; }
+        .header-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+        .logo h1 { font-size: 20px; font-weight: 800; background: linear-gradient(135deg, var(--primary), var(--secondary)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .header-actions { display: flex; gap: 6px; }
+        .btn { padding: 6px 12px; border: none; border-radius: 10px; cursor: pointer; font-size: 12px; font-weight: 700; display: flex; align-items: center; gap: 4px; background: linear-gradient(135deg, var(--primary), var(--primary-light)); color: white; box-shadow: 0 3px 10px rgba(102,126,234,0.3); transition: all 0.3s ease; }
+        .btn:hover { transform: translateY(-2px); box-shadow: 0 5px 15px rgba(102,126,234,0.4); }
+        .tabs-stats { display: flex; gap: 6px; align-items: center; overflow-x: auto; padding-bottom: 4px; }
+        .tab-btn { flex: 1; min-width: 70px; padding: 8px; border: 2px solid rgba(102,126,234,0.3); border-radius: 10px; background: rgba(255,255,255,0.9); color: var(--text-light); font-size: 12px; font-weight: 700; cursor: pointer; transition: all 0.3s ease; display: flex; flex-direction: column; align-items: center; gap: 2px; white-space: nowrap; }
+        .tab-btn:hover { transform: translateY(-2px); }
+        .tab-btn.active { background: linear-gradient(135deg, var(--primary), var(--secondary)); color: white; border-color: transparent; box-shadow: 0 4px 12px rgba(102,126,234,0.4); transform: translateY(-2px); }
+        .tab-count { font-size: 10px; font-weight: 700; opacity: 0.9; }
+        .total-badge { background: linear-gradient(135deg, #ffd700, #ffa500); color: white; padding: 6px 10px; border-radius: 10px; font-weight: 700; font-size: 11px; box-shadow: 0 3px 10px rgba(255,215,0,0.3); white-space: nowrap; flex-shrink: 0; }
+        .total-badge span { font-size: 14px; display: block; }
+        .search-bar { padding: 8px 15px; background: rgba(240,248,255,0.6); border-bottom: 2px solid rgba(102,126,234,0.15); flex-shrink: 0; }
+        .search-input { width: 100%; padding: 8px 12px; border: 2px solid rgba(102,126,234,0.3); border-radius: 10px; font-size: 12px; background: rgba(255,255,255,0.9); transition: all 0.3s; }
+        .search-input:focus { outline: none; border-color: var(--primary); box-shadow: 0 3px 10px rgba(102,126,234,0.2); }
+        .scroll-container { flex: 1; overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; scrollbar-width: thin; scrollbar-color: var(--primary) rgba(102,126,234,0.1); background: rgba(240,248,255,0.4); position: relative; }
+        .scroll-container::-webkit-scrollbar { height: 6px; }
+        .scroll-container::-webkit-scrollbar-track { background: rgba(102,126,234,0.1); border-radius: 3px; }
+        .scroll-container::-webkit-scrollbar-thumb { background: linear-gradient(90deg, var(--primary), var(--secondary)); border-radius: 3px; }
+        .columns-wrapper { display: flex; height: 100%; min-width: max-content; padding: 12px; gap: 12px; }
+        .day-column { width: 260px; min-width: 260px; height: 100%; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 12px; background: rgba(255,255,255,0.95); border-radius: 14px; box-shadow: 0 6px 20px rgba(0,0,0,0.08); border: 2px solid rgba(102,126,234,0.2); transition: all 0.3s; }
+        .day-column:hover { transform: translateY(-5px); box-shadow: 0 10px 25px rgba(102,126,234,0.15); border-color: rgba(102,126,234,0.4); }
+        .day-header { background: linear-gradient(135deg, var(--primary), var(--secondary)); color: white; padding: 10px; border-radius: 10px; text-align: center; font-weight: 700; font-size: 14px; margin-bottom: 10px; box-shadow: 0 4px 12px rgba(102,126,234,0.3); position: sticky; top: 0; z-index: 10; }
+        .day-count { display: inline-block; background: rgba(255,255,255,0.3); padding: 2px 8px; border-radius: 8px; font-size: 10px; margin-left: 5px; font-weight: 700; }
+        .anime-item { background: linear-gradient(135deg, rgba(240,248,255,0.95), rgba(248,240,255,0.95)); border: 2px solid rgba(102,126,234,0.25); border-radius: 10px; padding: 10px; margin-bottom: 8px; position: relative; box-shadow: 0 2px 8px rgba(0,0,0,0.05); transition: all 0.3s; }
+        .anime-item:hover { transform: translateY(-3px); box-shadow: 0 6px 16px rgba(102,126,234,0.2); border-color: var(--primary); }
+        .anime-item:active { transform: translateY(-2px) scale(0.98); }
+        .anime-name { font-size: 12px; font-weight: 700; margin-bottom: 4px; color: var(--text); line-height: 1.3; }
+        .anime-episodes { font-size: 10px; color: var(--primary); background: rgba(255,255,255,0.95); padding: 2px 6px; border-radius: 5px; display: inline-block; font-weight: 600; }
+        .delete-btn { position: absolute; top: 6px; right: 6px; width: 22px; height: 22px; background: linear-gradient(135deg, #ff6b6b, #ee5a6f); color: white; border: none; border-radius: 5px; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 10px; opacity: 0; transition: all 0.3s; }
+        .anime-item:hover .delete-btn { opacity: 1; }
+        .add-btn { width: 100%; padding: 10px; border: 2px dashed var(--primary); background: rgba(102,126,234,0.08); border-radius: 10px; font-size: 12px; font-weight: 700; color: var(--primary); margin-top: 6px; cursor: pointer; transition: all 0.3s; }
+        .add-btn:hover { background: linear-gradient(135deg, var(--primary), var(--secondary)); color: white; border-style: solid; transform: translateY(-2px); }
+        .scroll-hint { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); background: linear-gradient(135deg, var(--primary), var(--secondary)); color: white; padding: 8px 12px; border-radius: 16px; font-size: 11px; font-weight: 700; pointer-events: none; opacity: 0; animation: fadeInOut 3s ease-in-out; z-index: 100; }
+        @keyframes fadeInOut { 0%,100%{opacity:0;} 20%,80%{opacity:1;} }
+        .modal { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); backdrop-filter: blur(4px); z-index: 1000; align-items: center; justify-content: center; padding: 20px; }
+        .modal.active { display: flex; }
+        .modal-content { background: white; padding: 25px; border-radius: 16px; width: 100%; max-width: 400px; box-shadow: 0 15px 35px rgba(0,0,0,0.25); animation: modalPop 0.3s ease; }
+        @keyframes modalPop { 0%{transform:scale(0.9);opacity:0;} 100%{transform:scale(1);opacity:1;} }
+        .modal-title { font-size: 18px; font-weight: 700; margin-bottom: 20px; text-align: center; background: linear-gradient(135deg, var(--primary), var(--secondary)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .form-group { margin-bottom: 14px; }
+        .form-group label { display: block; margin-bottom: 5px; font-weight: 700; font-size: 12px; }
+        .form-group input { width: 100%; padding: 10px 12px; border: 2px solid rgba(102,126,234,0.3); border-radius: 8px; font-size: 13px; }
+        .form-group input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(102,126,234,0.1); }
+        .modal-buttons { display: flex; gap: 8px; margin-top: 18px; }
+        .btn-cancel, .btn-confirm { flex: 1; padding: 10px; border: none; border-radius: 8px; font-weight: 700; cursor: pointer; }
+        .btn-cancel { background: #f0f8ff; color: var(--text); }
+        .btn-confirm { background: linear-gradient(135deg, var(--primary), var(--secondary)); color: white; }
+        .hidden-input { display: none; }
+        @media (max-width: 768px) { .day-column { width: 250px; min-width: 250px; } .total-badge { font-size: 10px; padding: 5px 8px; } .total-badge span { font-size: 12px; } }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div class="header-top">
+                <div class="logo"><h1>🎬 追更清单</h1></div>
+                <div class="header-actions">
+                    <button class="btn" onclick="resetData()"><i class="fas fa-undo"></i> 重置</button>
+                    <button class="btn" onclick="saveData()"><i class="fas fa-save"></i> 备份</button>
+                </div>
+            </div>
+            <div class="tabs-stats">
+                <button class="tab-btn active" onclick="switchTab('anime')"><div>📺 动漫</div><div class="tab-count" id="animeCount">0部</div></button>
+                <button class="tab-btn" onclick="switchTab('comic')"><div>📖 动态漫</div><div class="tab-count" id="comicCount">0部</div></button>
+                <button class="tab-btn" onclick="switchTab('aiComic')"><div>🤖 AI漫画</div><div class="tab-count" id="aiComicCount">0部</div></button>
+                <div class="total-badge">总数 <span id="totalCount">0</span></div>
+            </div>
+        </div>
+        <div class="search-bar"><input type="text" class="search-input" id="searchInput" placeholder="🔍 搜索作品名称或进度..."></div>
+        <div class="scroll-container" id="scrollContainer">
+            <div class="columns-wrapper" id="columnsWrapper"></div>
+            <div class="scroll-hint" id="scrollHint"><i class="fas fa-arrow-right"></i> 滑动查看更多</div>
+        </div>
+    </div>
+    <div class="modal" id="addModal">
+        <div class="modal-content">
+            <h3 class="modal-title" id="modalTitle">添加作品</h3>
+            <div class="form-group"><label><i class="fas fa-tag"></i> 作品名称</label><input type="text" id="itemTitle" placeholder="例如：斗破苍穹"></div>
+            <div class="form-group"><label><i class="fas fa-list-ol"></i> 进度/集数</label><input type="text" id="itemEpisodes" placeholder="例如：1080集"></div>
+            <div class="modal-buttons">
+                <button class="btn-cancel" onclick="closeModal()">取消</button>
+                <button class="btn-confirm" id="confirmBtn" onclick="confirmAction()">确认</button>
+            </div>
+        </div>
+    </div>
+    <input type="file" class="hidden-input" id="fileInput" accept=".json" onchange="handleFileLoad(event)">
+    <script>
+        const days = ['周一', '周二', '周三', '周四', '周五', '周六', '周日', '待定'];
+        let currentTab = 'anime';
+        let editMode = false, editIndex = null, currentDay = null;
+        const STORAGE_KEYS = { anime: 'tracker_anime_v10', comic: 'tracker_comic_v10', aiComic: 'tracker_aiComic_v10' };
+        let animeData = {}, comicData = {}, aiComicData = {};
+        const animeInitialData = {
+            '周一': [{ name: '仙逆', episodes: '138集' }, { name: '吞天记', episodes: '32集' }, { name: '仙帝归来', episodes: '已看16集' }, { name: '太古战魂', episodes: '已看24集' }, { name: '云深不知梦', episodes: '已看9集' }, { name: '近战法师', episodes: '已看20集' }, { name: '谷围南亭', episodes: '已看16集' }],
+            '周二': [{ name: '吞噬星空', episodes: '185集' }, { name: '长生界', episodes: '26集' }, { name: '修罗武神第二季', episodes: '（10）' }, { name: '独步逍遥', episodes: '已看480集' }, { name: '陆地键仙', episodes: '已看150集' }, { name: '大王饶命 第二季', episodes: '已看12集' }, { name: '亏成首富从游戏开始', episodes: '已看16集' }, { name: '绝世战魂', episodes: '已看130集' }, { name: '最强升级', episodes: '已看35集' }, { name: '我在天庭捡破烂', episodes: '已看40集' }],
+            '周三': [{ name: '遮天', episodes: '157集 (年番4)' }, { name: '一念永恒', episodes: '165集 第三季' }, { name: '少年歌行', episodes: '14集 (天启篇)' }, { name: '少年白马醉春风', episodes: '26集 第二季' }, { name: '暗河传', episodes: '4集' }, { name: '万古最强宗', episodes: '36集 第一季' }, { name: '搜神记', episodes: '（7）' }, { name: '宗门里都是卧底', episodes: '已看137集' }, { name: '我的师兄太强了', episodes: '已看32集' }, { name: '超能立方', episodes: '已看12集' }, { name: '十方武圣', episodes: '已看16集' }, { name: '开局就有王者账号', episodes: '已看12集' }, { name: '傲世九重天', episodes: '已看12集' }, { name: '双生武魂', episodes: '已看18集' }, { name: '万界独尊', episodes: '已看344集' }, { name: '卡徒', episodes: '已看13集' }],
+            '周四': [{ name: '神墓', episodes: '38集 年番' }, { name: '师兄啊师兄', episodes: '103集 年番' }, { name: '火凤燎原', episodes: '8集 第一季' }, { name: '星辰变', episodes: '28集 第六季' }, { name: '神印王座', episodes: '102集' }, { name: '将夜', episodes: '（2）' }, { name: '炼气十万年', episodes: '已看267集' }, { name: '徒弟个个是大佬', episodes: '已看38集' }, { name: '幻宠师', episodes: '已看16集' }, { name: '氪金玩家', episodes: '已看7集' }, { name: '丹道至尊', episodes: '已看21集' }, { name: '天宝伏妖录 第二季', episodes: '已看13集' }, { name: '无限世界', episodes: '已看16集' }, { name: '傲世丹神', episodes: '已看12集' }],
+            '周五': [{ name: '完美世界', episodes: '265集 年番' }, { name: '沧元图', episodes: '66集 年番' }, { name: '大主宰', episodes: '70集 年番' }, { name: '一人之下第6季', episodes: '（已看0）' }, { name: '武灵大陆', episodes: '已看102集' }, { name: '凌天独尊', episodes: '已看15集' }, { name: '都市古仙', episodes: '已看75集' }, { name: '天庭板砖侠', episodes: '已看18集' }, { name: '盗妖行', episodes: '已看17集' }],
+            '周六': [{ name: '凡人修仙传', episodes: '176集 (6.13复播)' }, { name: '绝世唐门', episodes: '115集' }, { name: '逆天邪神', episodes: '30集 年番2' }, { name: '诛仙 第三季', episodes: '已看16集' }],
+            '周日': [{ name: '斗破苍穹', episodes: '196集 年番' }, { name: '牧神记', episodes: '80集 年番' }, { name: '仙武传', episodes: '127集 年番' }, { name: '光阴之外', episodes: '（19）' }, { name: '神国之上', episodes: '已看17集' }, { name: '深空彼岸', episodes: '已看15集' }, { name: '散修之王 第一季', episodes: '已看52集' }],
+            '待定': [{ name: '我独自升级', episodes: '25集 第二季' }, { name: '一人之下', episodes: '12集 第五季' }, { name: '君有云', episodes: '24集 第一季' }, { name: '灵笼', episodes: '12集 第2季' }, { name: '靠你啦战神系统', episodes: '0集 第一季完' }, { name: '虎鹤妖师录', episodes: '24集' }, { name: '神武天尊', episodes: '24集' }, { name: '元上神帝', episodes: '已看493集' }, { name: '异人君莫邪', episodes: '已看12集' }, { name: '不死不灭之少年出山', episodes: '第一季完' }, { name: '开局地摊卖大力', episodes: '已看12集' }, { name: '魔天记', episodes: '已看16集' }, { name: '修罗武神', episodes: '已看16集' }]
+        };
+        const comicInitialData = {
+            '周一': [], '周二': [{ name: '我为邪帝', episodes: '每周二、五更新，已看200集' }], '周三': [{ name: '兽神崛起', episodes: '每周三、六10:00更新，已看128集' }, { name: '原来我早就无敌了', episodes: '动态漫，已看241集' }], '周四': [], '周五': [{ name: '我为邪帝', episodes: '每周二、五更新' }], '周六': [{ name: '兽神崛起', episodes: '每周三、六10:00更新' }, { name: '弟子修炼我躺平', episodes: '第二季，已看127集' }], '周日': [],
+            '待定': [{ name: '我夺舍了系统玩家', episodes: '已看51集' }, { name: '我可以修改万物时间线', episodes: '已看132集' }, { name: '武炼巅峰', episodes: '100集完结' }, { name: '超神宠兽店', episodes: '已看171集' }, { name: '全民御兽', episodes: '已看32集' }, { name: '这一世我要当至尊', episodes: '更新中' }, { name: '突然成仙了怎么办', episodes: '100集，第一季完' }, { name: '我的徒弟都是大反派', episodes: '已看100集' }, { name: '最强异世一条狗', episodes: '已看100集' }, { name: '我在末世当大佬', episodes: '已看90集' }, { name: '我的徒弟居然是女帝', episodes: '已看80集' }, { name: '我拿捏了气运之子', episodes: '已看80集' }, { name: '武逆', episodes: '已看60集，第五季' }, { name: '我一招打爆了修真界', episodes: '已看60集' }, { name: '我的修真靠抽卡', episodes: '60集，第一季完' }, { name: '开局签到荒古圣体', episodes: '已看60集' }, { name: '我只想安静的打游戏', episodes: '15集，第一季' }, { name: '盖世扫地僧', episodes: 'YouTube，9时23分' }, { name: '修仙归来当大佬', episodes: 'YouTube短视频' }, { name: '混沌丹神', episodes: '第一季完' }, { name: '掌门低调点', episodes: '65集，第3季' }, { name: '史上第一祖师爷', episodes: '第二季完' }, { name: '我独自崛起', episodes: '第二季完' }, { name: '开局重生一千次', episodes: '第一季' }, { name: '开局有剑域我能苟成剑神', episodes: '已看160集' }, { name: '最强仙尊陈北玄', episodes: '已看337集' }, { name: '重生归来直接无敌', episodes: '已看303集' }, { name: '暴富系统有999个马甲', episodes: '已看178集' }, { name: '仙为奴神为仆', episodes: '已看80集' }, { name: '地球人实在太凶猛了', episodes: '已看100集' }, { name: '我在修仙界朝九晚五', episodes: '已看150集' }, { name: '开局一万俯卧撑轰杀神明', episodes: '已看93集' }, { name: '不灭霸体诀', episodes: '已看140集' }, { name: '超级神基因', episodes: '已看80集' }, { name: '修仙氪金王', episodes: '已看114集' }, { name: '顶级气运，悄悄修炼千年', episodes: '已看95集' }, { name: '赐徒就变强开局万倍返还', episodes: '已看130集' }, { name: '开局奖励一亿条命', episodes: '已看60集' }, { name: '完了啊女帝的软饭丈夫居然无敌', episodes: '已看70集' }, { name: '亡灵召唤师', episodes: '75集，第二季' }, { name: '我在末世开箱子获取无限资源', episodes: '已看100集' }, { name: '开局发癫一刀9999', episodes: '46集，第九季' }, { name: '剑仙之涅槃重生', episodes: '已看250集' }, { name: '系统升级主宰者', episodes: '已看230集' }, { name: '日月同错', episodes: '46集，第一季' }, { name: '极道宗师', episodes: '48集，第二季' }]
+        };
+        const aiComicInitialData = Object.fromEntries(days.map(d => [d, []]));
+        function init() { loadDataFromStorage(); renderColumns(); updateStats(); setupSearch(); showScrollHint(); }
+        function loadDataFromStorage() {
+            const sA = localStorage.getItem(STORAGE_KEYS.anime), sC = localStorage.getItem(STORAGE_KEYS.comic), sAI = localStorage.getItem(STORAGE_KEYS.aiComic);
+            animeData = sA ? JSON.parse(sA) : JSON.parse(JSON.stringify(animeInitialData));
+            comicData = sC ? JSON.parse(sC) : JSON.parse(JSON.stringify(comicInitialData));
+            aiComicData = sAI ? JSON.parse(sAI) : JSON.parse(JSON.stringify(aiComicInitialData));
+        }
+        function saveToStorage() {
+            localStorage.setItem(STORAGE_KEYS.anime, JSON.stringify(animeData));
+            localStorage.setItem(STORAGE_KEYS.comic, JSON.stringify(comicData));
+            localStorage.setItem(STORAGE_KEYS.aiComic, JSON.stringify(aiComicData));
+        }
+        function renderColumns() {
+            const wrapper = document.getElementById('columnsWrapper'); wrapper.innerHTML = '';
+            const data = currentTab === 'anime' ? animeData : currentTab === 'comic' ? comicData : aiComicData;
+            days.forEach(day => {
+                const col = document.createElement('div'); col.className = 'day-column';
+                const cnt = data[day] ? data[day].length : 0;
+                col.innerHTML = `<div class="day-header">📅 ${day} <span class="day-count">${cnt}部</span></div>${data[day] ? data[day].map((item, idx) => `<div class="anime-item" onclick="openModal('${day}', ${idx})"><div class="anime-name">${item.name}</div><div class="anime-episodes">${item.episodes}</div><button class="delete-btn" onclick="event.stopPropagation(); deleteItem('${day}', ${idx})"><i class="fas fa-trash"></i></button></div>`).join('') : ''}<button class="add-btn" onclick="openModal('${day}')"><i class="fas fa-plus"></i> 添加${currentTab === 'anime' ? '动漫' : currentTab === 'comic' ? '动态漫' : 'AI漫画'}</button>`;
+                wrapper.appendChild(col);
+            });
+        }
+        function showScrollHint() { const c = document.getElementById('scrollContainer'), h = document.getElementById('scrollHint'); if (c.scrollWidth > c.clientWidth) { h.style.display = 'block'; setTimeout(() => h.style.display = 'none', 3000); } }
+        function updateStats() {
+            const tA = Object.values(animeData).reduce((s,a)=>s+(a?a.length:0),0), tC = Object.values(comicData).reduce((s,a)=>s+(a?a.length:0),0), tAI = Object.values(aiComicData).reduce((s,a)=>s+(a?a.length:0),0), total = tA + tC + tAI;
+            document.getElementById('animeCount').textContent = `${tA}部`; document.getElementById('comicCount').textContent = `${tC}部`; document.getElementById('aiComicCount').textContent = `${tAI}部`;
+            const el = document.getElementById('totalCount'), cur = parseInt(el.textContent)||0, dur=500, steps=20, inc=(total-cur)/steps; let st=0;
+            const tm = setInterval(()=>{ st++; el.textContent=Math.round(cur+inc*st); if(st>=steps){clearInterval(tm);el.textContent=total;} }, dur/steps);
+        }
+        function switchTab(tab) {
+            currentTab = tab;
+            document.querySelectorAll('.tab-btn').forEach((b,i)=>{ const tabs=['anime','comic','aiComic']; b.classList.toggle('active', tabs[i]===tab); });
+            renderColumns(); document.getElementById('searchInput').value=''; showScrollHint();
+        }
+        function openModal(day, idx=null) {
+            currentDay=day; editIndex=idx; editMode=idx!==null;
+            const m=document.getElementById('addModal'), t=document.getElementById('modalTitle'), btn=document.getElementById('confirmBtn');
+            if(editMode){ const d=currentTab==='anime'?animeData:currentTab==='comic'?comicData:aiComicData; const item=d[day][idx]; document.getElementById('itemTitle').value=item.name; document.getElementById('itemEpisodes').value=item.episodes; t.textContent='编辑作品'; btn.textContent='保存'; }
+            else { document.getElementById('itemTitle').value=''; document.getElementById('itemEpisodes').value=''; t.textContent='添加作品'; btn.textContent='确认'; }
+            m.classList.add('active');
+        }
+        function closeModal() { document.getElementById('addModal').classList.remove('active'); editMode=false; editIndex=null; }
+        function confirmAction() {
+            const title=document.getElementById('itemTitle').value.trim(), ep=document.getElementById('itemEpisodes').value.trim();
+            if(!title) return alert('请输入作品名称');
+            const d=currentTab==='anime'?animeData:currentTab==='comic'?comicData:aiComicData;
+            if(!d[currentDay]) d[currentDay]=[];
+            if(editMode && editIndex!==null) d[currentDay][editIndex]={name:title, episodes:ep}; else d[currentDay].push({name:title, episodes:ep});
+            saveToStorage(); renderColumns(); updateStats(); closeModal();
+        }
+        function deleteItem(day, idx) { if(confirm('确定删除此作品吗？')){ const d=currentTab==='anime'?animeData:currentTab==='comic'?comicData:aiComicData; d[day].splice(idx,1); saveToStorage(); renderColumns(); updateStats(); } }
+        function resetData() { const name=currentTab==='anime'?'动漫':currentTab==='comic'?'动态漫':'AI漫画'; if(confirm(`确定恢复【${name}】完整初始列表吗？\n⚠️ 当前修改将丢失`)){ if(currentTab==='anime') animeData=JSON.parse(JSON.stringify(animeInitialData)); else if(currentTab==='comic') comicData=JSON.parse(JSON.stringify(comicInitialData)); else aiComicData=JSON.parse(JSON.stringify(aiComicInitialData)); saveToStorage(); renderColumns(); updateStats(); alert('✅ 已恢复完整列表'); } }
+        function saveData() { const d=currentTab==='anime'?animeData:currentTab==='comic'?comicData:aiComicData; const type=currentTab==='anime'?'动漫':currentTab==='comic'?'动态漫':'AI漫画'; const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([JSON.stringify(d,null,2)],{type:'application/json'})); a.download=`追更备份_${type}_${new Date().toLocaleDateString()}.json`; a.click(); }
+        function setupSearch() { const inp=document.getElementById('searchInput'); let tm; inp.addEventListener('input',function(){ clearTimeout(tm); tm=setTimeout(()=>{ const q=this.value.trim().toLowerCase(); document.querySelectorAll('.anime-item').forEach(i=>{ const n=i.querySelector('.anime-name').textContent.toLowerCase(); const e=i.querySelector('.anime-episodes').textContent.toLowerCase(); i.style.display=(q===''||n.includes(q)||e.includes(q))?'block':'none'; }); },150); }); }
+        function handleFileLoad(e) { const f=e.target.files[0]; if(!f)return; const r=new FileReader(); r.onload=function(ev){ try{ const ld=JSON.parse(ev.target.result); if(currentTab==='anime') animeData=ld; else if(currentTab==='comic') comicData=ld; else aiComicData=ld; saveToStorage(); renderColumns(); updateStats(); alert('✅ 导入成功'); }catch(err){alert('❌ 格式错误');} }; r.readAsText(f); e.target.value=''; }
+        document.addEventListener('keypress', e=>{ if(e.key==='Enter'&&document.getElementById('addModal').classList.contains('active')) confirmAction(); });
+        document.getElementById('addModal').addEventListener('click', e=>{ if(e.target.id==='addModal') closeModal(); });
+        // PWA 注册 Service Worker
+        if ('serviceWorker' in navigator) { window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').then(reg => console.log('SW registered')).catch(err => console.log('SW registration failed')); }); }
+        init();
+    </script>
+</body>
+</html>
